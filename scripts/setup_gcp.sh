@@ -151,7 +151,8 @@ else
 fi
 
 # ── 7. Allow Cloud Run identity to access the secret ─────────────────────────
-COMPUTE_SA="${PROJECT_ID}-compute@developer.gserviceaccount.com"
+PROJECT_NUMBER=$(gcloud projects describe "$PROJECT_ID" --format='value(projectNumber)')
+COMPUTE_SA="${PROJECT_NUMBER}-compute@developer.gserviceaccount.com"
 step "Granting secret access to Cloud Run identity..."
 gcloud secrets add-iam-policy-binding "groq-api-key" \
   --project="$PROJECT_ID" \
