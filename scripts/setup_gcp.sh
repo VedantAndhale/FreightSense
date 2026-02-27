@@ -72,6 +72,14 @@ else
   warn "Service account $SA_EMAIL already exists, skipping."
 fi
 
+# Wait for SA to fully propagate before IAM bindings
+step "Waiting for service account to propagate..."
+for i in $(seq 1 12); do
+  gcloud iam service-accounts describe "$SA_EMAIL" --project="$PROJECT_ID" &>/dev/null && break
+  echo "  attempt $i/12 — waiting 5s..."
+  sleep 5
+done
+
 # ── 4. Grant IAM roles to the service account ─────────────────────────────────
 step "Granting IAM roles..."
 for ROLE in \
