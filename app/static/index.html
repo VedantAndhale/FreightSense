@@ -1,0 +1,939 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Shipment Delay Decision System</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/styles.css" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: { extend: { colors: { gray: { 950: '#030712' } } } }
+    }
+  </script>
+</head>
+
+<body class="bg-gray-950 text-gray-100 min-h-screen">
+
+  <!-- ════════════════════════════════════════════════════
+     HEADER
+════════════════════════════════════════════════════ -->
+  <header class="bg-gray-900 border-b border-gray-800 sticky top-0 z-30">
+    <div class="max-w-screen-xl mx-auto px-6 py-3 flex items-center justify-between">
+      <div>
+        <h1 class="text-lg font-semibold tracking-tight text-white">Shipment Delay Decision System</h1>
+        <p class="text-xs text-gray-400">AI-assisted operational interventions · 4-layer architecture</p>
+      </div>
+      <div class="flex items-center gap-4">
+        <span id="llm-status-pill"
+          class="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full bg-gray-800 text-gray-400">
+          <span class="w-2 h-2 rounded-full bg-gray-500"></span> LLM Status
+        </span>
+        <a href="/docs" target="_blank" class="text-xs text-indigo-400 hover:text-indigo-300 transition-colors">API Docs
+          ↗</a>
+      </div>
+    </div>
+  </header>
+
+  <!-- ════════════════════════════════════════════════════
+     MAIN GRID  (Form | Result+Override)
+════════════════════════════════════════════════════ -->
+  <main class="max-w-screen-xl mx-auto px-6 py-6 grid grid-cols-1 lg:grid-cols-2 gap-6">
+
+    <!-- ── LEFT: Shipment Form ── -->
+    <section>
+      <div class="bg-gray-900 border border-gray-800 rounded-xl p-6">
+        <h2 class="text-base font-semibold mb-5 text-white">Evaluate Shipment</h2>
+        <form id="shipment-form" class="space-y-4" novalidate>
+
+          <div class="grid grid-cols-2 gap-4">
+            <!-- Order ID -->
+            <div class="col-span-2">
+              <label class="block text-xs font-medium text-gray-400 mb-1">Order ID <span
+                  class="text-gray-600">(optional)</span></label>
+              <input id="f-order-id" type="text" maxlength="50" placeholder="Auto-generated if blank"
+                class="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500" />
+            </div>
+
+            <!-- Customer Segment -->
+            <div>
+              <label class="block text-xs font-medium text-gray-400 mb-1">Customer Segment <span
+                  class="text-red-500">*</span></label>
+              <select id="f-segment" required
+                class="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500">
+                <option value="">Select…</option>
+                <option>Consumer</option>
+                <option>Corporate</option>
+                <option>Home Office</option>
+              </select>
+            </div>
+
+            <!-- Market -->
+            <div>
+              <label class="block text-xs font-medium text-gray-400 mb-1">Market <span
+                  class="text-red-500">*</span></label>
+              <select id="f-market" required
+                class="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500">
+                <option value="">Loading…</option>
+              </select>
+            </div>
+
+            <!-- Category -->
+            <div class="col-span-2">
+              <label class="block text-xs font-medium text-gray-400 mb-1">Product Category <span
+                  class="text-red-500">*</span></label>
+              <select id="f-category" required
+                class="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500">
+                <option value="">Loading…</option>
+              </select>
+            </div>
+
+            <!-- Shipping Mode -->
+            <div class="col-span-2">
+              <label class="block text-xs font-medium text-gray-400 mb-1">Shipping Mode <span
+                  class="text-red-500">*</span></label>
+              <select id="f-shipping-mode" required
+                class="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500">
+                <option value="">Select…</option>
+                <option>Standard Class</option>
+                <option>Second Class</option>
+                <option>First Class</option>
+                <option>Same Day</option>
+              </select>
+            </div>
+
+            <!-- Days Scheduled -->
+            <div>
+              <label class="block text-xs font-medium text-gray-400 mb-1">Days Scheduled <span
+                  class="text-red-500">*</span></label>
+              <input id="f-days-scheduled" type="number" min="0.5" max="30" step="0.5" placeholder="e.g. 4" required
+                class="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500" />
+            </div>
+
+            <!-- Est. Actual Days -->
+            <div>
+              <label class="block text-xs font-medium text-gray-400 mb-1">
+                Est. Actual Days <span class="text-red-500">*</span>
+                <span class="ml-1 text-amber-500 cursor-help"
+                  title="This is your estimate of actual delivery days, not a confirmed value. Results will show a disclaimer.">⚠</span>
+              </label>
+              <input id="f-days-actual" type="number" min="0.5" max="60" step="0.5" placeholder="e.g. 7" required
+                class="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500" />
+            </div>
+
+            <!-- Order Item Total -->
+            <div>
+              <label class="block text-xs font-medium text-gray-400 mb-1">Order Item Total ($) <span
+                  class="text-red-500">*</span></label>
+              <input id="f-order-total" type="number" min="1" max="100000" step="0.01" placeholder="e.g. 162.85"
+                required
+                class="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500" />
+            </div>
+
+            <!-- Profit Ratio -->
+            <div>
+              <label class="block text-xs font-medium text-gray-400 mb-1">Profit Ratio <span
+                  class="text-red-500">*</span> <span class="text-gray-500 text-xs">(-1.0 to 1.0)</span></label>
+              <input id="f-profit-ratio" type="number" min="-1" max="1" step="0.01" placeholder="e.g. 0.12" required
+                class="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500" />
+            </div>
+          </div>
+
+          <!-- Validation warning -->
+          <p id="form-warning"
+            class="hidden text-xs text-amber-400 bg-amber-900/20 border border-amber-800/40 rounded-lg px-3 py-2"></p>
+
+          <!-- Submit -->
+          <button type="submit" id="submit-btn"
+            class="w-full bg-indigo-600 hover:bg-indigo-500 disabled:bg-indigo-900 disabled:text-indigo-600 text-white font-medium rounded-lg px-4 py-2.5 text-sm transition-colors flex items-center justify-center gap-2">
+            <span id="submit-label">Evaluate Shipment</span>
+            <span id="submit-spinner" class="hidden spinner"></span>
+          </button>
+        </form>
+      </div>
+    </section>
+
+    <!-- ── RIGHT: Result + Override ── -->
+    <section id="result-panel" class="hidden fade-in space-y-5">
+
+      <!-- Historical banner -->
+      <div id="history-banner"
+        class="hidden bg-amber-900/20 border border-amber-700/40 rounded-lg px-4 py-2.5 flex items-center justify-between text-sm">
+        <span class="text-amber-300">⟵ Viewing historical evaluation <strong id="history-eval-id"></strong></span>
+        <button onclick="clearHistoricalView()"
+          class="text-xs text-amber-400 hover:text-amber-200 font-medium underline">New Evaluation →</button>
+      </div>
+
+      <!-- Result Card -->
+      <div id="result-card" class="bg-gray-900 border border-gray-800 rounded-xl p-5 space-y-5">
+
+        <!-- Card header -->
+        <div class="flex items-start justify-between">
+          <div>
+            <p class="text-xs text-gray-500 mb-0.5">Evaluation</p>
+            <p class="font-semibold text-white" id="rc-eval-id">#—</p>
+            <p class="text-xs text-gray-500" id="rc-timestamp"></p>
+          </div>
+          <div class="flex flex-wrap gap-2 justify-end">
+            <span id="rc-confidence-badge" class="text-xs font-semibold px-2.5 py-1 rounded-full"></span>
+            <span id="rc-llm-badge"
+              class="hidden text-xs font-semibold px-2.5 py-1 rounded-full bg-red-900/50 text-red-400 border border-red-800">⚡
+              FALLBACK MODE</span>
+          </div>
+        </div>
+
+        <!-- Metrics row -->
+        <div class="grid grid-cols-3 gap-3">
+          <div class="bg-gray-800/60 rounded-lg p-3">
+            <p class="text-xs text-gray-500 mb-1">Risk Score</p>
+            <p id="rc-risk-score" class="text-xl font-bold mb-1">—</p>
+            <div class="h-1.5 bg-gray-700 rounded-full overflow-hidden">
+              <div id="rc-risk-bar" class="h-full risk-bar rounded-full" style="width:0%"></div>
+            </div>
+          </div>
+          <div class="bg-gray-800/60 rounded-lg p-3">
+            <p class="text-xs text-gray-500 mb-1">Financial Exposure</p>
+            <p id="rc-exposure" class="text-xl font-bold text-white">—</p>
+          </div>
+          <div class="bg-gray-800/60 rounded-lg p-3">
+            <p class="text-xs text-gray-500 mb-1">Delay</p>
+            <p id="rc-delay" class="text-xl font-bold">—</p>
+            <p class="text-xs text-gray-500 mt-0.5">days</p>
+          </div>
+        </div>
+
+        <!-- Recommendations -->
+        <div>
+          <p class="text-xs font-medium text-gray-400 uppercase tracking-wider mb-2">Recommendations</p>
+          <div class="grid grid-cols-2 gap-3 relative">
+            <div class="bg-gray-800/60 rounded-lg p-3 border border-gray-700">
+              <p class="text-xs text-gray-500 mb-2">Layer 1 — Deterministic</p>
+              <p id="rc-l1-rec" class="text-base font-bold mb-1">—</p>
+              <p id="rc-l1-cost" class="text-xs text-gray-400">—</p>
+            </div>
+            <div class="bg-gray-800/60 rounded-lg p-3 border border-gray-700">
+              <p class="text-xs text-gray-500 mb-2">Layer 2 — Groq LLM</p>
+              <p id="rc-llm-rec" class="text-base font-bold mb-1">—</p>
+              <p id="rc-llm-conf" class="text-xs text-gray-400">—</p>
+            </div>
+          </div>
+          <!-- Layers disagree badge -->
+          <div id="rc-disagree-badge"
+            class="hidden mt-2 text-xs text-amber-300 bg-amber-900/20 border border-amber-700/40 rounded-lg px-3 py-1.5 text-center font-medium">
+            ⚠ LAYERS DISAGREE — Review both recommendations before deciding
+          </div>
+        </div>
+
+        <!-- LLM Reasoning -->
+        <div>
+          <p class="text-xs font-medium text-gray-400 uppercase tracking-wider mb-1.5">LLM Reasoning</p>
+          <p id="rc-reasoning" class="text-sm text-gray-300 leading-relaxed bg-gray-800/40 rounded-lg p-3 italic">—</p>
+          <p class="text-xs text-gray-600 mt-1">⚠ Actual delivery days based on user estimate — final outcome may
+            differ.</p>
+        </div>
+
+        <!-- Est. cost saving -->
+        <div class="flex items-center justify-between text-sm">
+          <span class="text-gray-400">Est. Cost Saving</span>
+          <span id="rc-cost-saving" class="font-semibold text-green-400">—</span>
+        </div>
+
+        <!-- Guardrail flags -->
+        <div id="rc-flags-section" class="hidden">
+          <p class="text-xs font-medium text-gray-400 uppercase tracking-wider mb-2">Guardrail Flags</p>
+          <div id="rc-flags" class="space-y-1.5"></div>
+        </div>
+
+      </div>
+
+      <!-- ── Override Panel ── -->
+      <div id="override-panel" class="bg-gray-900 border border-gray-800 rounded-xl p-5 space-y-4">
+        <div class="flex items-center justify-between">
+          <h3 class="text-sm font-semibold text-white">Human Decision</h3>
+          <span id="override-count-badge" class="text-xs text-gray-500"></span>
+        </div>
+
+        <!-- History accordion (B2) -->
+        <details id="override-history-details" class="hidden">
+          <summary class="text-xs font-medium text-indigo-400 hover:text-indigo-300 py-1 flex items-center gap-1.5">
+            <svg class="w-3.5 h-3.5 transition-transform details-arrow" fill="none" viewBox="0 0 24 24"
+              stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
+            </svg>
+            <span id="history-summary-label">Override History</span>
+          </summary>
+          <div id="override-history-list" class="mt-2 space-y-2 border-l-2 border-gray-700 pl-3"></div>
+        </details>
+
+        <!-- Decision buttons -->
+        <div>
+          <p class="text-xs text-gray-400 mb-2">Select Decision</p>
+          <div class="grid grid-cols-3 gap-2">
+            <button onclick="selectDecision('ACCEPT')" id="btn-ACCEPT"
+              class="decision-btn py-2 rounded-lg text-sm font-medium border transition-all border-gray-700 text-gray-300 hover:border-green-600 hover:text-green-400 hover:bg-green-900/20">
+              Accept
+            </button>
+            <button onclick="selectDecision('REJECT')" id="btn-REJECT"
+              class="decision-btn py-2 rounded-lg text-sm font-medium border transition-all border-gray-700 text-gray-300 hover:border-red-600 hover:text-red-400 hover:bg-red-900/20">
+              Reject
+            </button>
+            <button onclick="selectDecision('CUSTOM')" id="btn-CUSTOM"
+              class="decision-btn py-2 rounded-lg text-sm font-medium border transition-all border-gray-700 text-gray-300 hover:border-blue-600 hover:text-blue-400 hover:bg-blue-900/20">
+              Custom
+            </button>
+          </div>
+        </div>
+
+        <!-- Reason + Notes -->
+        <div class="space-y-3">
+          <div>
+            <label class="block text-xs font-medium text-gray-400 mb-1">Override Reason <span
+                class="text-red-500">*</span></label>
+            <textarea id="override-reason" maxlength="500" rows="2" placeholder="Required — describe your decision…"
+              class="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 resize-none"></textarea>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-gray-400 mb-1">Outcome Notes <span
+                class="text-gray-600">(optional)</span></label>
+            <textarea id="override-notes" maxlength="1000" rows="2" placeholder="Additional context, customer details…"
+              class="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 resize-none"></textarea>
+          </div>
+        </div>
+
+        <!-- Submit override -->
+        <button id="override-submit-btn" onclick="submitOverride()"
+          class="w-full bg-gray-700 hover:bg-gray-600 disabled:opacity-40 disabled:cursor-not-allowed text-white font-medium rounded-lg px-4 py-2.5 text-sm transition-colors flex items-center justify-center gap-2">
+          <span id="override-submit-label">Submit Decision</span>
+          <span id="override-spinner" class="hidden spinner"></span>
+        </button>
+      </div>
+
+    </section>
+  </main>
+
+  <!-- ════════════════════════════════════════════════════
+     AUDIT LOG TABLE
+════════════════════════════════════════════════════ -->
+  <section class="max-w-screen-xl mx-auto px-6 pb-12">
+    <div class="bg-gray-900 border border-gray-800 rounded-xl overflow-hidden">
+      <div class="flex items-center justify-between px-5 py-3.5 border-b border-gray-800">
+        <h2 class="text-base font-semibold text-white">Audit Log</h2>
+        <div class="flex items-center gap-3">
+          <span id="audit-count" class="text-xs text-gray-500"></span>
+          <button onclick="loadAudit()"
+            class="text-xs text-indigo-400 hover:text-indigo-300 transition-colors font-medium">↺ Refresh</button>
+          <button onclick="loadMoreAudit()" class="text-xs text-gray-400 hover:text-gray-200 transition-colors">Load
+            More</button>
+        </div>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-xs">
+          <thead>
+            <tr class="text-gray-500 border-b border-gray-800">
+              <th class="px-4 py-2.5 text-left font-medium">ID</th>
+              <th class="px-4 py-2.5 text-left font-medium">Timestamp</th>
+              <th class="px-4 py-2.5 text-left font-medium">Category / Market</th>
+              <th class="px-4 py-2.5 text-left font-medium">Mode</th>
+              <th class="px-4 py-2.5 text-left font-medium">Delay</th>
+              <th class="px-4 py-2.5 text-left font-medium">Risk</th>
+              <th class="px-4 py-2.5 text-left font-medium">L1</th>
+              <th class="px-4 py-2.5 text-left font-medium">LLM</th>
+              <th class="px-4 py-2.5 text-left font-medium">Conf.</th>
+              <th class="px-4 py-2.5 text-left font-medium">Status</th>
+              <th class="px-4 py-2.5 text-left font-medium">Override</th>
+            </tr>
+          </thead>
+          <tbody id="audit-tbody">
+            <tr>
+              <td colspan="11" class="px-4 py-8 text-center text-gray-600">Loading audit log…</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ════════════════════════════════════════════════════
+     TOAST
+════════════════════════════════════════════════════ -->
+  <div id="toast" class="fixed bottom-6 right-6 z-50 hidden fade-in">
+    <div id="toast-inner"
+      class="flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium shadow-2xl border max-w-xs">
+      <span id="toast-icon"></span>
+      <span id="toast-msg"></span>
+    </div>
+  </div>
+
+  <!-- ════════════════════════════════════════════════════
+     JAVASCRIPT
+════════════════════════════════════════════════════ -->
+  <script>
+    // ── State ──────────────────────────────────────────────────────────────────
+    const state = {
+      currentEvalId: null,
+      currentEvalData: null,
+      isHistoricalView: false,
+      overrideCount: 0,
+      selectedDecision: null,
+      auditLimit: 50,
+    };
+
+    // ── Init ───────────────────────────────────────────────────────────────────
+    document.addEventListener('DOMContentLoaded', async () => {
+      await loadMeta();
+      await loadAudit();
+      document.getElementById('shipment-form').addEventListener('submit', submitEvaluation);
+    });
+
+    // ── Meta (populate dropdowns) ──────────────────────────────────────────────
+    async function loadMeta() {
+      try {
+        const res = await fetch('/api/meta');
+        const data = await res.json();
+
+        const mSel = document.getElementById('f-market');
+        mSel.innerHTML = '<option value="">Select…</option>' +
+          data.markets.map(m => `<option>${m}</option>`).join('');
+
+        const cSel = document.getElementById('f-category');
+        cSel.innerHTML = '<option value="">Select…</option>' +
+          data.categories.map(c => `<option>${escHtml(c)}</option>`).join('');
+      } catch (e) {
+        console.error('Meta load failed', e);
+      }
+    }
+
+    // ── Form submit → POST /api/evaluate ──────────────────────────────────────
+    async function submitEvaluation(e) {
+      e.preventDefault();
+      const warn = document.getElementById('form-warning');
+      warn.classList.add('hidden');
+
+      // Gather fields
+      const payload = {
+        order_id: document.getElementById('f-order-id').value.trim(),
+        customer_segment: document.getElementById('f-segment').value,
+        market: document.getElementById('f-market').value,
+        category_name: document.getElementById('f-category').value,
+        shipping_mode: document.getElementById('f-shipping-mode').value,
+        days_scheduled: parseFloat(document.getElementById('f-days-scheduled').value),
+        days_actual_estimate: parseFloat(document.getElementById('f-days-actual').value),
+        order_item_total: parseFloat(document.getElementById('f-order-total').value),
+        profit_ratio: parseFloat(document.getElementById('f-profit-ratio').value),
+      };
+
+      // Client-side validation
+      const missing = ['customer_segment', 'market', 'category_name', 'shipping_mode']
+        .filter(k => !payload[k]);
+      if (missing.length || isNaN(payload.days_scheduled) || isNaN(payload.days_actual_estimate) ||
+        isNaN(payload.order_item_total) || isNaN(payload.profit_ratio)) {
+        warn.textContent = 'Please fill in all required fields.';
+        warn.classList.remove('hidden');
+        return;
+      }
+      if (payload.days_actual_estimate < payload.days_scheduled) {
+        warn.textContent = '⚠ Est. actual days is less than scheduled — this will result in NO_ACTION (early delivery).';
+        warn.classList.remove('hidden');
+        // Allow submission — just warn
+      }
+
+      setSubmitLoading(true);
+      try {
+        const res = await fetch('/api/evaluate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        if (!res.ok) {
+          const err = await res.json();
+          throw new Error(err.detail || `HTTP ${res.status}`);
+        }
+        const data = await res.json();
+        state.isHistoricalView = false;
+        await renderFullResult(data, false);
+        await loadAudit();
+        showToast('Evaluation complete', 'success');
+      } catch (err) {
+        showToast('Evaluation failed: ' + err.message, 'error');
+      } finally {
+        setSubmitLoading(false);
+      }
+    }
+
+    // ── Render full result + override panel ───────────────────────────────────
+    async function renderFullResult(data, isHistorical) {
+      state.currentEvalId = data.evaluation_id ?? data.id;
+      state.currentEvalData = data;
+      state.isHistoricalView = isHistorical;
+
+      renderResultCard(data, isHistorical);
+      await showOverridePanel(state.currentEvalId, !isHistorical);
+
+      document.getElementById('result-panel').classList.remove('hidden');
+      document.getElementById('result-panel').classList.add('fade-in');
+      document.getElementById('result-panel').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
+    // ── Result Card ────────────────────────────────────────────────────────────
+    function renderResultCard(data, isHistorical = false) {
+      const isAuditEntry = data.id !== undefined; // AuditEntry vs EvaluationResponse
+
+      // Parse input_json for display of category/market
+      let inputData = {};
+      try { inputData = JSON.parse(data.input_json || '{}'); } catch (_) { }
+
+      // IDs
+      const evalId = data.evaluation_id ?? data.id;
+      document.getElementById('rc-eval-id').textContent = `#${evalId}`;
+      document.getElementById('rc-timestamp').textContent = data.timestamp || '';
+
+      // History banner
+      const banner = document.getElementById('history-banner');
+      if (isHistorical) {
+        document.getElementById('history-eval-id').textContent = `#${evalId}`;
+        banner.classList.remove('hidden');
+      } else {
+        banner.classList.add('hidden');
+      }
+
+      // LLM status pill
+      updateLlmStatusPill(data.llm_available !== false);
+
+      // Risk score
+      const risk = data.risk_score ?? 0;
+      const riskEl = document.getElementById('rc-risk-score');
+      riskEl.textContent = risk.toFixed(1);
+      riskEl.className = 'text-xl font-bold ' + riskTextClass(risk);
+      const bar = document.getElementById('rc-risk-bar');
+      bar.style.width = risk + '%';
+      bar.className = 'h-full risk-bar rounded-full ' + riskBgClass(risk);
+
+      // Exposure
+      document.getElementById('rc-exposure').textContent = formatCurrency(data.financial_exposure ?? 0);
+
+      // Delay
+      const delay = data.delay_days ?? 0;
+      const delayEl = document.getElementById('rc-delay');
+      delayEl.textContent = (delay >= 0 ? '+' : '') + delay.toFixed(1);
+      delayEl.className = 'text-xl font-bold ' + (delay > 0 ? 'text-red-400' : 'text-green-400');
+
+      // Confidence badge
+      const tier = data.confidence_tier || 'MEDIUM';
+      const badge = document.getElementById('rc-confidence-badge');
+      badge.textContent = tier;
+      badge.className = 'text-xs font-semibold px-2.5 py-1 rounded-full ' + confidenceBadgeClass(tier);
+
+      // LLM fallback badge
+      const llmBadge = document.getElementById('rc-llm-badge');
+      if (data.llm_available === false) {
+        llmBadge.classList.remove('hidden');
+      } else {
+        llmBadge.classList.add('hidden');
+      }
+
+      // Recommendations
+      const l1 = data.layer1_recommendation || '—';
+      const llmRec = data.llm_recommendation || '—';
+      const l1El = document.getElementById('rc-l1-rec');
+      l1El.textContent = l1;
+      l1El.className = 'text-base font-bold ' + recTextClass(l1);
+
+      const cost = data.layer1_intervention_cost ?? 0;
+      document.getElementById('rc-l1-cost').textContent =
+        cost > 0 ? `Est. cost: ${formatCurrency(cost)}` : 'Est. cost: N/A';
+
+      const llmEl = document.getElementById('rc-llm-rec');
+      llmEl.textContent = llmRec;
+      llmEl.className = 'text-base font-bold ' + recTextClass(llmRec);
+      document.getElementById('rc-llm-conf').textContent =
+        `Confidence: ${((data.confidence_score ?? 0) * 100).toFixed(0)}%  ·  Saving: ${formatCurrency(data.estimated_cost_saving ?? 0)}`;
+
+      // Disagree badge
+      const disagree = data.layers_disagree ?? (l1 !== llmRec && l1 !== '—');
+      document.getElementById('rc-disagree-badge').classList.toggle('hidden', !disagree);
+
+      // Reasoning
+      document.getElementById('rc-reasoning').textContent = data.reasoning || '—';
+
+      // Cost saving
+      document.getElementById('rc-cost-saving').textContent = formatCurrency(data.estimated_cost_saving ?? 0);
+
+      // Guardrail flags
+      let flags = data.guardrail_flags;
+      if (typeof flags === 'string') { try { flags = JSON.parse(flags); } catch (_) { flags = []; } }
+      flags = flags || [];
+      const flagsSec = document.getElementById('rc-flags-section');
+      if (flags.length > 0) {
+        flagsSec.classList.remove('hidden');
+        document.getElementById('rc-flags').innerHTML = flags.map(f => {
+          const isWarn = f.includes('LLM_UNAVAILABLE') || f.includes('NEGATIVE_PROFIT');
+          return `<div class="flex items-start gap-2 text-xs px-2.5 py-1.5 rounded-md ${isWarn ? 'bg-amber-900/20 text-amber-300 border border-amber-800/40' : 'bg-gray-800/60 text-gray-400 border border-gray-700'}">
+        <span>${isWarn ? '⚡' : '🔒'}</span><span class="break-all">${escHtml(f)}</span>
+      </div>`;
+        }).join('');
+      } else {
+        flagsSec.classList.add('hidden');
+      }
+    }
+
+    // ── Override Panel ─────────────────────────────────────────────────────────
+    async function showOverridePanel(evalId, freshMode = false) {
+      // Reset decision selection
+      selectDecision(null);
+      document.getElementById('override-reason').value = '';
+      document.getElementById('override-notes').value = '';
+
+      let count = 0;
+      if (!freshMode) {
+        try {
+          const res = await fetch(`/api/overrides/${evalId}`);
+          const hist = await res.json();
+          count = hist.count;
+          state.overrideCount = count;
+          renderOverrideHistory(hist);
+        } catch (e) {
+          console.warn('Could not load override history', e);
+        }
+      } else {
+        state.overrideCount = 0;
+        clearOverrideHistory();
+      }
+
+      updateOverrideCountBadge();
+      updateSubmitButtonLabel();
+    }
+
+    function renderOverrideHistory(hist) {
+      const details = document.getElementById('override-history-details');
+      const list = document.getElementById('override-history-list');
+      const label = document.getElementById('history-summary-label');
+
+      if (!hist.overrides || hist.overrides.length === 0) {
+        details.classList.add('hidden');
+        return;
+      }
+
+      details.classList.remove('hidden');
+      label.textContent = `Override History (${hist.count})`;
+
+      list.innerHTML = hist.overrides.map((ov, i) => {
+        const isLatest = i === hist.overrides.length - 1;
+        const decClass = overrideDecisionClass(ov.override_decision);
+        return `<div class="py-2 text-xs ${isLatest ? 'opacity-100' : 'opacity-60'}">
+      <div class="flex items-center gap-2 mb-0.5">
+        <span class="font-semibold ${decClass}">${ov.override_decision}</span>
+        ${isLatest ? '<span class="text-indigo-400 text-xs">← latest</span>' : ''}
+        <span class="text-gray-500">${ov.timestamp}</span>
+      </div>
+      <p class="text-gray-300">Reason: ${escHtml(ov.override_reason)}</p>
+      ${ov.outcome_notes ? `<p class="text-gray-500">Notes: ${escHtml(ov.outcome_notes)}</p>` : ''}
+    </div>`;
+      }).join('<div class="border-t border-gray-800"></div>');
+
+      details.open = true;
+    }
+
+    function clearOverrideHistory() {
+      document.getElementById('override-history-details').classList.add('hidden');
+      document.getElementById('override-history-list').innerHTML = '';
+    }
+
+    function selectDecision(decision) {
+      state.selectedDecision = decision;
+      const decisions = ['ACCEPT', 'REJECT', 'CUSTOM'];
+      const activeClasses = {
+        ACCEPT: 'border-green-600 text-green-400 bg-green-900/20',
+        REJECT: 'border-red-600 text-red-400 bg-red-900/20',
+        CUSTOM: 'border-blue-600 text-blue-400 bg-blue-900/20',
+      };
+      const placeholders = {
+        ACCEPT: 'Approving the recommended intervention…',
+        REJECT: 'Overriding recommendation — explain below…',
+        CUSTOM: 'Custom decision or escalation path…',
+      };
+      decisions.forEach(d => {
+        const btn = document.getElementById(`btn-${d}`);
+        btn.className = btn.className.replace(/border-\w+-\d+ text-\w+-\d+ bg-\w+-\d+\/\d+/g, '');
+        btn.classList.remove(...Object.values(activeClasses).flatMap(c => c.split(' ')));
+        btn.classList.add(...'border-gray-700 text-gray-300'.split(' '));
+        if (d === decision) {
+          btn.classList.remove('border-gray-700', 'text-gray-300');
+          btn.classList.add(...(activeClasses[d] || '').split(' '));
+          const ta = document.getElementById('override-reason');
+          if (!ta.value) ta.placeholder = placeholders[d] || '';
+        }
+      });
+    }
+
+    async function submitOverride() {
+      if (!state.currentEvalId) return;
+      if (!state.selectedDecision) { showToast('Select a decision first', 'error'); return; }
+      const reason = document.getElementById('override-reason').value.trim();
+      if (!reason) { showToast('Override reason is required', 'error'); return; }
+
+      const btn = document.getElementById('override-submit-btn');
+      btn.disabled = true;
+      document.getElementById('override-spinner').classList.remove('hidden');
+
+      try {
+        const res = await fetch(`/api/override/${state.currentEvalId}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            override_decision: state.selectedDecision,
+            override_reason: reason,
+            outcome_notes: document.getElementById('override-notes').value.trim(),
+          }),
+        });
+        if (!res.ok) { const e = await res.json(); throw new Error(e.detail || `HTTP ${res.status}`); }
+        const data = await res.json();
+        state.overrideCount = data.override_count;
+
+        // Refresh history accordion in-place
+        const histRes = await fetch(`/api/overrides/${state.currentEvalId}`);
+        const hist = await histRes.json();
+        renderOverrideHistory(hist);
+
+        updateOverrideCountBadge();
+        updateSubmitButtonLabel();
+        document.getElementById('override-reason').value = '';
+        document.getElementById('override-notes').value = '';
+        selectDecision(null);
+        await loadAudit();
+        showToast(data.message, 'success');
+      } catch (err) {
+        showToast('Override failed: ' + err.message, 'error');
+      } finally {
+        btn.disabled = false;
+        document.getElementById('override-spinner').classList.add('hidden');
+      }
+    }
+
+    function updateOverrideCountBadge() {
+      const badge = document.getElementById('override-count-badge');
+      badge.textContent = state.overrideCount > 0
+        ? `${state.overrideCount} override${state.overrideCount > 1 ? 's' : ''} logged`
+        : '';
+    }
+
+    function updateSubmitButtonLabel() {
+      const n = state.overrideCount;
+      document.getElementById('override-submit-label').textContent =
+        n === 0 ? 'Submit Decision' : `Submit Revision #${n + 1}`;
+    }
+
+    // ── Audit Table ────────────────────────────────────────────────────────────
+    async function loadAudit() {
+      try {
+        const res = await fetch(`/api/audit?limit=${state.auditLimit}`);
+        const data = await res.json();
+        renderAuditTable(data.entries);
+        document.getElementById('audit-count').textContent = `${data.total} entries`;
+      } catch (e) {
+        document.getElementById('audit-tbody').innerHTML =
+          `<tr><td colspan="11" class="px-4 py-6 text-center text-red-400 text-xs">Failed to load audit log</td></tr>`;
+      }
+    }
+
+    async function loadMoreAudit() {
+      state.auditLimit += 50;
+      await loadAudit();
+    }
+
+    function renderAuditTable(entries) {
+      const tbody = document.getElementById('audit-tbody');
+      if (!entries || entries.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="11" class="px-4 py-8 text-center text-gray-600 text-xs">No evaluations yet — submit a shipment above.</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = entries.map(e => {
+        let inp = {};
+        try { inp = JSON.parse(e.input_json || '{}'); } catch (_) { }
+
+        const delay = parseDelayFromAudit(e);
+        const delayText = delay !== null ? ((delay >= 0 ? '+' : '') + delay.toFixed(1) + 'd') : '—';
+        const delayClass = delay !== null && delay > 0 ? 'text-red-400' : 'text-green-400';
+        const risk = e.risk_score ?? 0;
+        const disagree = e.layers_disagree;
+
+        return `<tr class="audit-row border-b border-gray-800/60 transition-colors" onclick="loadHistoricalEvaluation(${JSON.stringify(JSON.stringify(e)).slice(1, -1)})">
+      <td class="px-4 py-2.5 text-gray-300 font-mono">#${e.id}</td>
+      <td class="px-4 py-2.5 text-gray-400 whitespace-nowrap">${(e.timestamp || '').slice(0, 16)}</td>
+      <td class="px-4 py-2.5">
+        <span class="text-gray-200">${escHtml(inp.category_name || '—')}</span>
+        <span class="text-gray-600"> / ${escHtml(inp.market || '—')}</span>
+      </td>
+      <td class="px-4 py-2.5 text-gray-400">${escHtml(inp.shipping_mode || '—')}</td>
+      <td class="px-4 py-2.5 font-medium ${delayClass}">${delayText}</td>
+      <td class="px-4 py-2.5">
+        <span class="font-semibold ${riskTextClass(risk)}">${risk.toFixed(1)}</span>
+      </td>
+      <td class="px-4 py-2.5 font-medium ${recTextClass(e.layer1_recommendation)}">${e.layer1_recommendation || '—'}</td>
+      <td class="px-4 py-2.5 font-medium ${recTextClass(e.llm_recommendation)} ${disagree ? 'underline decoration-dotted' : ''}" title="${disagree ? 'Disagrees with Layer 1' : ''}">${e.llm_recommendation || '—'}${disagree ? ' ⚠' : ''}</td>
+      <td class="px-4 py-2.5 text-gray-400">${((e.confidence_score || 0) * 100).toFixed(0)}%</td>
+      <td class="px-4 py-2.5"><span class="${statusBadgeClass(e.status)} px-2 py-0.5 rounded text-xs font-medium">${e.status || '—'}</span></td>
+      <td class="px-4 py-2.5 text-gray-400">
+        ${e.override_decision
+            ? `<span class="${overrideDecisionClass(e.override_decision)} font-medium">${e.override_decision}</span><br><span class="text-gray-600 text-xs">${escHtml((e.override_reason || '').slice(0, 40))}…</span>`
+            : '<span class="text-gray-700">—</span>'}
+      </td>
+    </tr>`;
+      }).join('');
+    }
+
+    function parseDelayFromAudit(entry) {
+      // Try to derive delay_days: not stored directly in audit, derive from input_json if possible
+      // The evaluation response includes delay_days — but AuditEntry doesn't expose it.
+      // Use input_json to derive it.
+      try {
+        const inp = JSON.parse(entry.input_json || '{}');
+        if (inp.days_actual_estimate && inp.days_scheduled) {
+          return inp.days_actual_estimate - inp.days_scheduled;
+        }
+      } catch (_) { }
+      return null;
+    }
+
+    async function loadHistoricalEvaluation(entryJson) {
+      let entry;
+      try { entry = JSON.parse(entryJson); } catch (_) { return; }
+      state.isHistoricalView = true;
+
+      // Build an EvaluationResponse-compatible object from the AuditEntry
+      const synth = {
+        evaluation_id: entry.id,
+        id: entry.id,
+        timestamp: entry.timestamp,
+        input_json: entry.input_json,
+        risk_score: entry.risk_score,
+        financial_exposure: entry.financial_exposure,
+        layer1_recommendation: entry.layer1_recommendation,
+        layer1_intervention_cost: 0,   // not stored in audit — display as N/A
+        llm_recommendation: entry.llm_recommendation,
+        confidence_score: entry.confidence_score,
+        confidence_tier: entry.confidence_tier,
+        reasoning: entry.reasoning,
+        guardrail_flags: entry.guardrail_flags,
+        llm_available: !((entry.guardrail_flags || '').includes('LLM_UNAVAILABLE')),
+        layers_disagree: entry.layers_disagree,
+        estimated_cost_saving: 0,
+      };
+
+      // Derive delay from input_json
+      const delay = parseDelayFromAudit(entry);
+      synth.delay_days = delay ?? 0;
+
+      await renderFullResult(synth, true);
+    }
+
+    function clearHistoricalView() {
+      state.isHistoricalView = false;
+      document.getElementById('result-panel').classList.add('hidden');
+      document.getElementById('history-banner').classList.add('hidden');
+    }
+
+    // ── LLM status pill ────────────────────────────────────────────────────────
+    function updateLlmStatusPill(available) {
+      const pill = document.getElementById('llm-status-pill');
+      if (available) {
+        pill.innerHTML = '<span class="w-2 h-2 rounded-full bg-green-400"></span> Groq Active';
+        pill.className = 'inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full bg-green-900/30 text-green-400 border border-green-800/40';
+      } else {
+        pill.innerHTML = '<span class="w-2 h-2 rounded-full bg-amber-400"></span> Fallback Mode';
+        pill.className = 'inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full bg-amber-900/30 text-amber-400 border border-amber-800/40';
+      }
+    }
+
+    // ── Submit loading state ───────────────────────────────────────────────────
+    function setSubmitLoading(loading) {
+      const btn = document.getElementById('submit-btn');
+      const label = document.getElementById('submit-label');
+      const spinner = document.getElementById('submit-spinner');
+      btn.disabled = loading;
+      label.textContent = loading ? 'Evaluating…' : 'Evaluate Shipment';
+      spinner.classList.toggle('hidden', !loading);
+    }
+
+    // ── Toast ──────────────────────────────────────────────────────────────────
+    let toastTimer = null;
+    function showToast(msg, type = 'info') {
+      const toast = document.getElementById('toast');
+      const inner = document.getElementById('toast-inner');
+      const icon = document.getElementById('toast-icon');
+      const msgEl = document.getElementById('toast-msg');
+
+      const styles = {
+        success: 'bg-green-900/90 border-green-700 text-green-100',
+        error: 'bg-red-900/90 border-red-700 text-red-100',
+        info: 'bg-gray-800 border-gray-700 text-gray-100',
+      };
+      const icons = { success: '✓', error: '✗', info: 'ℹ' };
+
+      inner.className = `flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium shadow-2xl border max-w-xs ${styles[type] || styles.info}`;
+      icon.textContent = icons[type] || icons.info;
+      msgEl.textContent = msg;
+
+      toast.classList.remove('hidden');
+      toast.classList.add('fade-in');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toast.classList.add('hidden'), 4000);
+    }
+
+    // ── Color helpers ──────────────────────────────────────────────────────────
+    function riskTextClass(score) {
+      if (score >= 70) return 'text-red-400';
+      if (score >= 40) return 'text-amber-400';
+      return 'text-green-400';
+    }
+    function riskBgClass(score) {
+      if (score >= 70) return 'bg-red-500';
+      if (score >= 40) return 'bg-amber-500';
+      return 'bg-green-500';
+    }
+    function confidenceBadgeClass(tier) {
+      const map = {
+        HIGH: 'bg-green-900/40 text-green-400 border border-green-800',
+        MEDIUM: 'bg-amber-900/40 text-amber-400 border border-amber-800',
+        LOW: 'bg-red-900/40 text-red-400 border border-red-800',
+      };
+      return map[tier] || map.MEDIUM;
+    }
+    function recTextClass(rec) {
+      const map = {
+        EXPEDITE: 'text-orange-400',
+        DISCOUNT: 'text-blue-400',
+        MONITOR: 'text-yellow-400',
+        NO_ACTION: 'text-gray-400',
+      };
+      return map[rec] || 'text-gray-300';
+    }
+    function statusBadgeClass(status) {
+      if (!status) return 'bg-gray-800 text-gray-500';
+      if (status.startsWith('OVERRIDDEN')) return 'bg-purple-900/40 text-purple-300';
+      if (status === 'PENDING') return 'bg-gray-800 text-gray-400';
+      return 'bg-gray-800 text-gray-400';
+    }
+    function overrideDecisionClass(dec) {
+      const map = { ACCEPT: 'text-green-400', REJECT: 'text-red-400', CUSTOM: 'text-blue-400' };
+      return map[dec] || 'text-gray-400';
+    }
+    function formatCurrency(n) {
+      return '$' + (n || 0).toFixed(2);
+    }
+
+    // ── Security helper ────────────────────────────────────────────────────────
+    function escHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+  </script>
+</body>
+
+</html>

@@ -1,0 +1,25 @@
+# Environment variables (never commit secrets)
+.env
+.env.*
+!.env.example
+
+# Large data files (too large for GitHub without LFS)
+data/DataCoSupplyChainDataset.csv
+data/tokenized_access_logs.csv
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+dist/
+build/
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db

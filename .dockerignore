@@ -1,0 +1,47 @@
+# --- Python ---
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+*.egg-info/
+.eggs/
+dist/
+build/
+
+# --- Virtual env ---
+.venv/
+venv/
+env/
+
+# --- Secrets / local config ---
+.env
+*.env
+
+# --- Dev / test ---
+scripts/
+*.db
+*.sqlite
+*.sqlite3
+
+# --- Large data files (benchmarks.json is KEPT — needed at startup) ---
+data/DataCoSupplyChainDataset.csv
+data/DescriptionDataCoSupplyChain.csv
+data/tokenized_access_logs.csv
+
+# --- Version control ---
+.git/
+.gitignore
+.gitattributes
+
+# --- Editor ---
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# --- OS ---
+.DS_Store
+Thumbs.db
+
+# --- CI / docs ---
+*.md

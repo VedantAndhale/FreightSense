@@ -1,0 +1,43 @@
+apiVersion: serving.knative.dev/v1
+kind: Service
+metadata:
+  name: shipment-ai
+  labels:
+    cloud.googleapis.com/location: us-central1
+  annotations:
+    run.googleapis.com/ingress: all
+spec:
+  template:
+    metadata:
+      annotations:
+        # Always keep 1 warm instance so the SQLite DB survives across requests.
+        # Scale up to 3 under load.
+        autoscaling.knative.dev/minScale: "1"
+        autoscaling.knative.dev/maxScale: "3"
+        # Low concurrency limits simultaneous SQLite writers (aiosqlite is
+        # async but SQLite is still single-writer at the OS level).
+        autoscaling.knative.dev/target: "10"
+    spec:
+      containerConcurrency: 10
+      timeoutSeconds: 60
+      containers:
+        - image: us-central1-docker.pkg.dev/YOUR_PROJECT_ID/shipment-ai/app:latest
+          resources:
+            limits:
+              cpu: "1"
+              memory: 512Mi
+          ports:
+            - containerPort: 8080
+          env:
+            # SQLite lives in /tmp — writable in Cloud Run containers.
+            - name: DATABASE_URL
+              value: /tmp/shipment_audit.db
+            - name: GROQ_MODEL
+              value: llama-3.3-70b-versatile
+            # GROQ_API_KEY pulled from Secret Manager at deploy time.
+            # Replace YOUR_PROJECT_ID before deploying.
+            - name: GROQ_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: groq-api-key
+                  key: latest
